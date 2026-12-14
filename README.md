@@ -33,7 +33,7 @@ winget install --id <actual-package-id> --exact --scope user --location "$env:LO
 Profile line:
 
 ```powershell
-. "$env:LOCALAPPDATA\autojump-windows\bin\autojump-windows.ps1"
+. "$env:LOCALAPPDATA\autojump-windows\bin\autojump-windows-init.ps1"
 ```
 
 #### Chocolatey
@@ -45,7 +45,7 @@ choco install autojump-windows
 Profile line:
 
 ```powershell
-. "$env:ChocolateyInstall\lib\autojump-windows\tools\autojump-windows.ps1"
+. "$env:ChocolateyInstall\lib\autojump-windows\tools\autojump-windows-init.ps1"
 ```
 
 #### Scoop
@@ -57,7 +57,7 @@ scoop install autojump-windows
 Profile line for a default Scoop installation:
 
 ```powershell
-. "$HOME\scoop\apps\autojump-windows\current\autojump-windows.ps1"
+. "$HOME\scoop\apps\autojump-windows\current\autojump-windows-init.ps1"
 ```
 
 ### Manual install
@@ -71,12 +71,10 @@ Extract `autojump-windows-<version>-windows-x64.zip`, open PowerShell in the ext
 The installer copies the app to `%LOCALAPPDATA%\autojump-windows\bin`, adds it to your user and current-session PATH, and prints this profile line:
 
 ```powershell
-. "$env:LOCALAPPDATA\autojump-windows\bin\autojump-windows.ps1"
+. "$env:LOCALAPPDATA\autojump-windows\bin\autojump-windows-init.ps1"
 ```
 
 Add it to `$PROFILE` after prompt/theme initialization, then restart PowerShell or run the line in the current terminal. No administrator privileges or manual environment-variable setup are needed. Reinstalling upgrades files without duplicating PATH entries; `-Destination` selects a custom directory and prints its loading line.
-
-If Windows blocks downloaded scripts, unblock the ZIP in its file properties before extracting it. Do not lower the system execution policy just to install this tool.
 
 If your profile does not exist, create it without overwriting existing content:
 
@@ -87,6 +85,12 @@ notepad $PROFILE
 ```
 
 Use the script's full path for loading; the path stays stable across upgrades. Save profiles containing non-ASCII text as UTF-8 with BOM when using Windows PowerShell 5.1.
+
+### Execution policy
+
+If PowerShell blocks installation or loading of downloaded scripts, verify their source first. For manual installation, unblock the ZIP in its file properties before extracting it. For an installed integration script, unblock only that file with `Unblock-File -LiteralPath '<full-script-path>'`.
+
+Do not lower the system execution policy just to install or load this tool.
 
 ## Usage
 

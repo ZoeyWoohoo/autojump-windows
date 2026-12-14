@@ -4,7 +4,7 @@ $ExecutablePath = [System.IO.Path]::GetFullPath($ExecutablePath)
 if (-not [System.IO.File]::Exists($ExecutablePath)) {
     throw "Rust CLI not found: $ExecutablePath. Build target/release/autojump-windows.exe before running these tests."
 }
-$integrationPath = [System.IO.Path]::GetFullPath("$PSScriptRoot\..\powershell\autojump-windows.ps1")
+$integrationPath = [System.IO.Path]::GetFullPath("$PSScriptRoot\..\powershell\autojump-windows-init.ps1")
 $originalLocation = $ExecutionContext.SessionState.Path.CurrentLocation.Path
 $originalDataDirectory = $env:AUTOJUMP_WINDOWS_DATA_DIR
 $originalExecutable = $env:AUTOJUMP_WINDOWS_EXE
@@ -166,7 +166,7 @@ if ($function:prompt -ne $wrapper -or $global:AutojumpWindowsOriginalPrompt -ne 
     $installDestination = [IO.Path]::Combine($tempRoot, "install 工作 'quoted' [path]")
     [void][IO.Directory]::CreateDirectory($installSource)
     [IO.File]::Copy($ExecutablePath, "$installSource\autojump-windows.exe")
-    [IO.File]::Copy($integrationPath, "$installSource\autojump-windows.ps1")
+    [IO.File]::Copy($integrationPath, "$installSource\autojump-windows-init.ps1")
     foreach ($name in @('LICENSE', 'NOTICE', 'README.md', 'README.zh-CN.md')) {
         [IO.File]::Copy([IO.Path]::GetFullPath("$PSScriptRoot\..\$name"), "$installSource\$name")
     }
@@ -177,12 +177,19 @@ if ($function:prompt -ne $wrapper -or $global:AutojumpWindowsOriginalPrompt -ne 
     $profileBefore = if ($profileExists) { [IO.File]::ReadAllText($PROFILE.CurrentUserCurrentHost) } else { $null }
     $dataBeforeInstall = [IO.Directory]::Exists($dataDirectory)
     $historyBeforeInstall = [IO.File]::Exists("$dataDirectory\history.log")
+    [void][IO.Directory]::CreateDirectory($installDestination)
+    [IO.File]::WriteAllText("$installDestination\autojump-windows.ps1", "throw 'Obsolete integration script'")
+    [IO.File]::WriteAllText("$installDestination\unrelated.ps1", "'unrelated script'")
     $installed = & "$PSScriptRoot\..\scripts\install.ps1" -Source $installSource -Destination $installDestination -PathScope Process
-    Assert-Equal (". '" + (Join-Path $installDestination 'autojump-windows.ps1').Replace("'", "''") + "'") $installed.PowerShellProfileLine 'Installer prints a directly loaded one-line profile entry'
+    Assert-True (-not [IO.File]::Exists("$installDestination\autojump-windows.ps1")) 'Installer removes the obsolete script that shadows the executable'
+    Assert-Equal "'unrelated script'" ([IO.File]::ReadAllText("$installDestination\unrelated.ps1")) 'Installer preserves unrelated files'
+    Assert-Equal (". '" + (Join-Path $installDestination 'autojump-windows-init.ps1').Replace("'", "''") + "'") $installed.PowerShellProfileLine 'Installer prints a directly loaded one-line profile entry'
     Assert-Equal $true $installed.PathChanged 'Installer appends its directory to PATH'
     Assert-True ($env:PATH.EndsWith(';' + $installDestination)) 'Installer preserves preceding PATH entries'
     $pathAfterInstall = $env:PATH
+    [IO.File]::WriteAllText("$installDestination\autojump-windows.ps1", "throw 'Obsolete integration script'")
     $reinstalled = & "$installDestination\install.ps1" -Destination ($installDestination + '\') -PathScope Process
+    Assert-True (-not [IO.File]::Exists("$installDestination\autojump-windows.ps1")) 'In-place reinstall removes the obsolete integration script'
     Assert-Equal $false $reinstalled.PathChanged 'In-place reinstall does not duplicate PATH entries'
     Assert-Equal $pathAfterInstall $env:PATH 'Repeated installs leave PATH unchanged'
     $env:PATH = $originalPath + ';' + $installDestination.ToUpperInvariant() + '\'
@@ -193,7 +200,7 @@ if ($function:prompt -ne $wrapper -or $global:AutojumpWindowsOriginalPrompt -ne 
     $env:PATH = $pathAfterInstall
     Assert-Equal $installDestination $installed.InstalledDirectory 'Standard installer copies to the requested directory'
     Assert-Equal $false $installed.ProfileChanged 'Standard installer does not edit the profile'
-    foreach ($name in @('autojump-windows.exe', 'autojump-windows.ps1', 'install.ps1', 'LICENSE', 'NOTICE', 'README.md', 'README.zh-CN.md')) {
+    foreach ($name in @('autojump-windows.exe', 'autojump-windows-init.ps1', 'install.ps1', 'LICENSE', 'NOTICE', 'README.md', 'README.zh-CN.md')) {
         Assert-True ([IO.File]::Exists("$installDestination\$name")) "Standard installer includes $name"
     }
     Assert-Equal $profileExists ([IO.File]::Exists($PROFILE.CurrentUserCurrentHost)) 'Standard installer does not create a profile'
@@ -209,6 +216,13 @@ if ($function:prompt -ne $wrapper -or $global:AutojumpWindowsOriginalPrompt -ne 
 $ErrorActionPreference = 'Stop'
 $env:AUTOJUMP_WINDOWS_EXE = $null
 function global:prompt { 'original > ' }
+$global:LASTEXITCODE = 73
+$command = Get-Command autojump-windows
+if ($command.CommandType -ne 'Application' -or $command.Source -cne '__BACKEND__') { throw 'Bare command does not resolve to the bundled executable before initialization' }
+$version = @(autojump-windows --version)
+if ($LASTEXITCODE -ne 0 -or ($version -join "`n") -cne ((& '__BACKEND__' --version) -join "`n")) { throw 'Bare command cannot report the bundled executable version' }
+$help = @(autojump-windows --help)
+if ($LASTEXITCODE -ne 0 -or -not ($help -match '^Usage: autojump-windows')) { throw 'Bare command cannot report help before initialization' }
 $global:LASTEXITCODE = 73
 $timer = [Diagnostics.Stopwatch]::StartNew()
 __PROFILE_LINE__

@@ -7,7 +7,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ExecutablePath = [IO.Path]::GetFullPath($ExecutablePath)
-$integration = [IO.Path]::GetFullPath("$PSScriptRoot\..\dist\autojump-windows.ps1")
+$integration = [IO.Path]::GetFullPath("$PSScriptRoot\..\dist\autojump-windows-init.ps1")
 if (-not [IO.File]::Exists($integration)) { throw 'Build dist with scripts/build.ps1 before benchmarking the installed integration.' }
 $root = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'autojump-windows-benchmark-' + [guid]::NewGuid().ToString('N'))
 $oldData = $env:AUTOJUMP_WINDOWS_DATA_DIR

@@ -59,7 +59,7 @@ foreach ($name in @('README.md', 'README.zh-CN.md')) {
 if (-not $UseExistingDist) {
     & (Join-Path $PSScriptRoot 'build.ps1') -Destination $dist | Out-Host
 }
-$bundleFiles = @('autojump-windows.exe', 'autojump-windows.ps1', 'install.ps1', 'LICENSE', 'NOTICE', 'README.md', 'README.zh-CN.md')
+$bundleFiles = @('autojump-windows.exe', 'autojump-windows-init.ps1', 'install.ps1', 'LICENSE', 'NOTICE', 'README.md', 'README.zh-CN.md')
 $inputs = @{}
 foreach ($name in $bundleFiles) {
     $source = if ($name.StartsWith('README.')) { Join-Path $root $name } else { Join-Path $dist $name }
@@ -89,7 +89,7 @@ if ($LASTEXITCODE -ne 0 -or ($reportedVersion -join "`n") -cne "autojump-windows
 }
 $tokens = $null
 $parseErrors = $null
-[void][Management.Automation.Language.Parser]::ParseFile($inputs['autojump-windows.ps1'], [ref]$tokens, [ref]$parseErrors)
+[void][Management.Automation.Language.Parser]::ParseFile($inputs['autojump-windows-init.ps1'], [ref]$tokens, [ref]$parseErrors)
 if ($parseErrors.Count -ne 0) { throw 'PowerShell integration has syntax errors.' }
 
 [void][IO.Directory]::CreateDirectory($release)

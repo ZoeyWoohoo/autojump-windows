@@ -33,7 +33,7 @@ winget install --id <actual-package-id> --exact --scope user --location "$env:LO
 Profile 加载行：
 
 ```powershell
-. "$env:LOCALAPPDATA\autojump-windows\bin\autojump-windows.ps1"
+. "$env:LOCALAPPDATA\autojump-windows\bin\autojump-windows-init.ps1"
 ```
 
 #### Chocolatey
@@ -45,7 +45,7 @@ choco install autojump-windows
 Profile 加载行：
 
 ```powershell
-. "$env:ChocolateyInstall\lib\autojump-windows\tools\autojump-windows.ps1"
+. "$env:ChocolateyInstall\lib\autojump-windows\tools\autojump-windows-init.ps1"
 ```
 
 #### Scoop
@@ -57,7 +57,7 @@ scoop install autojump-windows
 默认 Scoop 安装的 profile 加载行：
 
 ```powershell
-. "$HOME\scoop\apps\autojump-windows\current\autojump-windows.ps1"
+. "$HOME\scoop\apps\autojump-windows\current\autojump-windows-init.ps1"
 ```
 
 ### 手动安装
@@ -71,12 +71,10 @@ scoop install autojump-windows
 安装器复制程序到 `%LOCALAPPDATA%\autojump-windows\bin`，自动追加用户和当前会话的 PATH，并输出以下 profile 加载行：
 
 ```powershell
-. "$env:LOCALAPPDATA\autojump-windows\bin\autojump-windows.ps1"
+. "$env:LOCALAPPDATA\autojump-windows\bin\autojump-windows-init.ps1"
 ```
 
 将它添加到 `$PROFILE` 中提示符或主题初始化之后，重开 PowerShell，或在当前终端执行这一行即可启用。不需要管理员权限，也不用手工配置环境变量。再次安装会更新文件，不会重复添加 PATH；可用 `-Destination` 指定其他目录，安装器会输出对应加载行。
-
-如果 Windows 阻止运行下载的脚本，先在 ZIP 文件属性中解除锁定，再解压。不要仅为安装本工具降低系统执行策略。
 
 Profile 不存在时，先创建，不覆盖已有内容：
 
@@ -87,6 +85,12 @@ notepad $PROFILE
 ```
 
 使用脚本完整路径加载，升级后无需更改配置。Windows PowerShell 5.1 下，包含中文等非 ASCII 文本的 profile 应保存为带 BOM 的 UTF-8。
+
+### 执行策略
+
+如果 PowerShell 阻止安装或加载下载的脚本，先确认文件来源可信。手动安装时，在 ZIP 文件属性中解除锁定后再解压；对于已安装的集成脚本，使用 `Unblock-File -LiteralPath '<脚本完整路径>'` 仅解除该文件的锁定。
+
+不要仅为安装或加载本工具降低系统执行策略。
 
 ## 使用
 

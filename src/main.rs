@@ -153,7 +153,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let arguments = parse_arguments().map_err(io::Error::other)?;
     match arguments.action {
         Action::Init => {
-            let script = include_str!("../powershell/autojump-windows.ps1");
+            let script = include_str!("../powershell/autojump-windows-init.ps1");
             println!(
                 "#requires -Version 5.1\n. {{\n{script}\n}} -ExecutablePath $(if ($env:AUTOJUMP_WINDOWS_EXE) {{ $env:AUTOJUMP_WINDOWS_EXE }} else {{ 'autojump-windows.exe' }})"
             );

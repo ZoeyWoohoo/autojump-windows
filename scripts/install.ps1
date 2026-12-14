@@ -11,7 +11,7 @@ if ($sourcePath.Length -gt [IO.Path]::GetPathRoot($sourcePath).Length) { $source
 $destinationPath = [IO.Path]::GetFullPath($Destination)
 if ($destinationPath.Length -gt [IO.Path]::GetPathRoot($destinationPath).Length) { $destinationPath = $destinationPath.TrimEnd('\', '/') }
 if ($destinationPath.Contains(';')) { throw 'The installation directory cannot contain a semicolon because it must be added to PATH.' }
-$files = @('autojump-windows.exe', 'autojump-windows.ps1', 'install.ps1', 'LICENSE', 'NOTICE', 'README.md', 'README.zh-CN.md')
+$files = @('autojump-windows.exe', 'autojump-windows-init.ps1', 'install.ps1', 'LICENSE', 'NOTICE', 'README.md', 'README.zh-CN.md')
 foreach ($name in $files) {
     if (-not [IO.File]::Exists((Join-Path $sourcePath $name))) { throw "Missing distribution file: $name. Extract the complete release ZIP or build dist first." }
 }
@@ -21,6 +21,7 @@ if ($sourcePath -ine $destinationPath) {
         [IO.File]::Copy((Join-Path $sourcePath $name), (Join-Path $destinationPath $name), $true)
     }
 }
+[IO.File]::Delete((Join-Path $destinationPath 'autojump-windows.ps1'))
 $pathChanged = $false
 $userPathChanged = $false
 $targets = if ($PathScope -eq 'User') { @('User', 'Process') } else { @('Process') }
@@ -61,7 +62,7 @@ public static extern System.IntPtr SendMessageTimeout(System.IntPtr window, uint
     $result = [UIntPtr]::Zero
     [void][AutojumpWindows.EnvironmentNotification]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [UIntPtr]::Zero, 'Environment', 2, 1000, [ref]$result)
 }
-$profileLine = ". '" + (Join-Path $destinationPath 'autojump-windows.ps1').Replace("'", "''") + "'"
+$profileLine = ". '" + (Join-Path $destinationPath 'autojump-windows-init.ps1').Replace("'", "''") + "'"
 Write-Host 'Add this line to your PowerShell profile after any prompt/theme setup:'
 Write-Host $profileLine
 [pscustomobject]@{

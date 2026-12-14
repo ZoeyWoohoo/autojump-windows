@@ -104,7 +104,7 @@ try {
     foreach ($name in @('README.md', 'README.zh-CN.md')) { Write-TestFile (Join-Path $tempRoot $name) "Fixture release documentation: $name`n" }
     [IO.File]::Copy($ExecutablePath, (Join-Path $fixtureInputs 'autojump-windows.exe'))
     foreach ($item in @(
-        @{ Source = 'powershell/autojump-windows.ps1'; Name = 'autojump-windows.ps1' },
+        @{ Source = 'powershell/autojump-windows-init.ps1'; Name = 'autojump-windows-init.ps1' },
         @{ Source = 'scripts/install.ps1'; Name = 'install.ps1' },
         @{ Source = 'LICENSE'; Name = 'LICENSE' }, @{ Source = 'NOTICE'; Name = 'NOTICE' }
     )) { [IO.File]::Copy((Join-Path $root $item.Source), (Join-Path $fixtureInputs $item.Name)) }
@@ -151,7 +151,7 @@ foreach ($file in [IO.Directory]::GetFiles((Join-Path $PSScriptRoot '../fixture-
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead((Join-Path $release $zipName))
-    $expectedBundle = @('autojump-windows.exe', 'autojump-windows.ps1', 'install.ps1', 'LICENSE', 'NOTICE', 'README.md', 'README.zh-CN.md')
+    $expectedBundle = @('autojump-windows.exe', 'autojump-windows-init.ps1', 'install.ps1', 'LICENSE', 'NOTICE', 'README.md', 'README.zh-CN.md')
     try {
         Assert-Equal (($expectedBundle | Sort-Object) -join '|') (($zip.Entries.FullName | Sort-Object) -join '|') 'Zip contains exactly seven root-level release files'
     } finally { $zip.Dispose() }
