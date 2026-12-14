@@ -1,0 +1,15 @@
+[package]
+name = "autojump-windows"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Low-latency directory jumping for Windows PowerShell 5.1 and PowerShell 7"
+license = "GPL-3.0-or-later"
+keywords = ["autojump", "windows", "powershell", "navigation", "cli"]
+categories = ["command-line-utilities"]
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

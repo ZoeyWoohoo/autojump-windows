@@ -1,0 +1,15 @@
+autojump-windows
+
+Copyright (C) 2026 autojump-windows contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+
+This project is a Rust implementation of the directory navigation behavior
+of autojump by Joel Schaerer, William Ting, and contributors.
+Reference project: https://github.com/wting/autojump
+
+The PowerShell integration additionally preserves ZLocation-style recording
+of the current directory on every prompt. ZLocation itself is not bundled.
+Reference project: https://github.com/vors/ZLocation
+
+This program is free software under the GNU General Public License version 3,
+or (at your option) any later version. See LICENSE for the full license.

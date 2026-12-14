@@ -1,0 +1,93 @@
+name: Release packages
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+      REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable-x86_64-pc-windows-gnu
+          components: rustfmt, clippy
+      - name: Validate release version
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cargo = [IO.File]::ReadAllText((Join-Path $PWD 'Cargo.toml'))
+          $table = [regex]::Match($cargo, '(?ms)^\[package\]\s*\r?\n(?<body>.*?)(?=^\[|\z)')
+          $match = [regex]::Match($table.Groups['body'].Value, '(?m)^version\s*=\s*"(?<version>[^"\r\n]+)"\s*(?:#.*)?$')
+          $version = $match.Groups['version'].Value
+          if (-not $table.Success -or -not $match.Success -or $version -cnotmatch '\A(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z') {
+            throw 'Cargo package version must be major.minor.patch.'
+          }
+          if ($env:RELEASE_TAG -cnotmatch ('\Av?' + [regex]::Escape($version) + '\z')) {
+            throw 'Release tag (with optional v prefix) must match Cargo.toml.'
+          }
+          "PACKAGE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Check formatting
+        run: cargo fmt --check
+      - name: Lint Rust
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Test Rust
+        run: cargo test --locked --release
+      - name: Test PowerShell integration
+        run: ./tests/powershell.tests.ps1 -ExecutablePath "$PWD/target/release/autojump-windows.exe"
+      - name: Test packaging offline
+        run: ./tests/packaging.tests.ps1 -ExecutablePath "$PWD/target/release/autojump-windows.exe"
+      - name: Build local release packages and manifests
+        run: ./scripts/package.ps1 -RepositoryUrl $env:REPOSITORY_URL -ReleaseTag $env:RELEASE_TAG
+      - name: Pack Chocolatey package
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($null -eq (Get-Command choco -CommandType Application -ErrorAction SilentlyContinue)) {
+            throw 'Chocolatey is required on the Windows release runner.'
+          }
+          $release = Join-Path $PWD 'dist/release'
+          $spec = Join-Path $release "packaging-$env:PACKAGE_VERSION/chocolatey"
+          Push-Location -LiteralPath $spec
+          try {
+            choco pack './autojump-windows.nuspec' "--outputdirectory=$release" --limit-output
+            if ($LASTEXITCODE -ne 0) { throw 'choco pack failed.' }
+          } finally {
+            Pop-Location
+          }
+          $name = "autojump-windows.$env:PACKAGE_VERSION.nupkg"
+          $path = Join-Path $release $name
+          if (-not [IO.File]::Exists($path)) { throw 'Chocolatey did not produce the expected nupkg.' }
+          $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::AppendAllText((Join-Path $release 'SHA256SUMS'), "$hash  $name`n", [Text.UTF8Encoding]::new($false))
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $release = Join-Path $PWD 'dist/release'
+          $version = $env:PACKAGE_VERSION
+          $names = @(
+            "autojump-windows-$version-windows-x64.exe",
+            "autojump-windows-$version-windows-x64.zip",
+            "autojump-windows-$version-manifests.zip",
+            'autojump-windows.json',
+            "autojump-windows.$version.nupkg",
+            'SHA256SUMS'
+          )
+          $assets = foreach ($name in $names) {
+            $path = Join-Path $release $name
+            if (-not [IO.File]::Exists($path)) { throw "Missing generated asset: $name" }
+            $path
+          }
+          gh release upload $env:RELEASE_TAG @assets --clobber --repo $env:GH_REPO
+          if ($LASTEXITCODE -ne 0) { throw 'Release asset upload failed.' }

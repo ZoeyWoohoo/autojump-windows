@@ -1,0 +1,4 @@
+/target/
+/dist/
+/powershell/autojump-windows.exe
+*.tmp
