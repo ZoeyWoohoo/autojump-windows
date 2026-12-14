@@ -18,7 +18,7 @@ One static PowerShell script provides `j`, `jc`, `jo`, `jco`, and native Tab com
 
 ### Package managers (recommended)
 
-The app is **not yet listed in the public WinGet, Chocolatey, or Scoop catalogs**. These commands require an available package or a configured Scoop bucket; otherwise use manual installation.
+WinGet and Chocolatey submissions are **awaiting approval**; their installation commands require an available package. Scoop installation uses the project's own bucket and does not require official catalog inclusion. If your package manager cannot find the app, use manual installation.
 
 Add the corresponding loading line to `$PROFILE` **after** any prompt/theme initialization, then restart PowerShell.
 
@@ -50,8 +50,11 @@ Profile line:
 
 #### Scoop
 
+Add the project's bucket once, then install:
+
 ```powershell
-scoop install autojump-windows
+scoop bucket add autojump-windows https://github.com/ZoeyWoohoo/autojump-windows
+scoop install autojump-windows/autojump-windows
 ```
 
 Profile line for a default Scoop installation:
@@ -88,9 +91,42 @@ Use the script's full path for loading; the path stays stable across upgrades. S
 
 ### Execution policy
 
-If PowerShell blocks installation or loading of downloaded scripts, verify their source first. For manual installation, unblock the ZIP in its file properties before extracting it. For an installed integration script, unblock only that file with `Unblock-File -LiteralPath '<full-script-path>'`.
+Only if PowerShell reports an unsigned script and blocks installation or loading, verify that you trust the download source, then run the command for your installation method. You do not need to run every command below.
 
-Do not lower the system execution policy just to install or load this tool.
+For the WinGet command above or a manual installation in the default directory:
+
+```powershell
+Unblock-File -LiteralPath "$env:LOCALAPPDATA\autojump-windows\bin\autojump-windows-init.ps1"
+```
+
+For a default per-user WinGet installation without `--location`:
+
+```powershell
+Unblock-File -LiteralPath "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\ZoeyWoohoo.autojump-windows__DefaultSource\autojump-windows-init.ps1"
+```
+
+Chocolatey:
+
+```powershell
+Unblock-File -LiteralPath "$env:ChocolateyInstall\lib\autojump-windows\tools\autojump-windows-init.ps1"
+```
+
+Default Scoop installation:
+
+```powershell
+Unblock-File -LiteralPath "$HOME\scoop\apps\autojump-windows\current\autojump-windows-init.ps1"
+```
+
+For a custom installation directory, use the script path from the corresponding profile line. After unblocking, run the loading line again, or save your profile and restart PowerShell. Do not add the unblocking commands to your profile.
+
+If `install.ps1` is blocked during manual installation, unblock the ZIP in its file properties and extract it again. If already extracted, run these commands in the extracted directory, then retry installation:
+
+```powershell
+Unblock-File -LiteralPath .\install.ps1
+Unblock-File -LiteralPath .\autojump-windows-init.ps1
+```
+
+These commands remove the source block only from the specified files. Do not lower the system execution policy just to install or load this tool.
 
 ## Usage
 

@@ -57,6 +57,22 @@ function Assert-Checksums {
     Assert-Equal (($ExpectedNames | Sort-Object) -join '|') (($names | Sort-Object) -join '|') 'Checksums name the intended assets'
 }
 
+function Invoke-TestGit {
+    param([string[]]$Arguments)
+    $output = @(& git @Arguments)
+    if ($LASTEXITCODE -ne 0) { throw "Fixture git command failed: $($Arguments -join ' ')" }
+    return $output
+}
+function Invoke-TestScoopUpdate {
+    param([string]$ScriptPath, [int]$ExpectedExitCode = 0)
+    $ErrorActionPreference = 'Continue'
+    $output = @(& (Get-Process -Id $PID).Path -NoLogo -NoProfile -File $ScriptPath 2>&1)
+    $exitCode = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    Assert-Equal $ExpectedExitCode $exitCode ("Scoop update exit code: " + ($output -join "`n"))
+    return $output
+}
+
 function Get-ChocolateyWebFile {
     [CmdletBinding()]
     param(
@@ -128,7 +144,24 @@ foreach ($file in [IO.Directory]::GetFiles((Join-Path $PSScriptRoot '../fixture-
     Assert-True ($workflow.Contains('gh release upload $env:RELEASE_TAG @assets --clobber --repo $env:GH_REPO')) 'Workflow uploads an explicit asset list without creating a release'
     Assert-True (-not $workflow.Contains('gh release create') -and -not $workflow.Contains('choco push')) 'Workflow does not create releases or publish to package registries'
     $runBlocks = [regex]::Matches($workflow, '(?ms)^        run: \|\r?\n(?<body>(?:(?:          [^\r\n]*|)\r?\n)+)')
-    Assert-Equal 3 $runBlocks.Count 'All multiline workflow PowerShell blocks are discovered'
+    Assert-Equal 4 $runBlocks.Count 'All multiline workflow PowerShell blocks are discovered'
+    $scoopStep = [regex]::Match($workflow, '(?ms)^      - name: Update Scoop bucket\r?\n        run: \|\r?\n(?<body>.*)\z')
+    Assert-True $scoopStep.Success 'Release workflow includes the Scoop update step'
+    Assert-True ($workflow.IndexOf('gh release upload') -lt $workflow.IndexOf('- name: Check out main for Scoop')) 'Main is checked out only after uploading release assets'
+    Assert-True ($workflow.Replace("`r`n", "`n").Contains("          ref: main`n          path: scoop-main`n          sparse-checkout: bucket")) 'Scoop update uses a separate main checkout restricted to the bucket'
+    Assert-True ($workflow.Contains('git push origin HEAD:refs/heads/main')) 'Scoop update pushes explicitly to main'
+    Assert-True (-not $workflow.Contains('--force') -and -not $workflow.Contains('--no-verify')) 'Scoop update does not force push or bypass hooks'
+    $bucket = [IO.File]::ReadAllText((Join-Path $root 'bucket/autojump-windows.json')) | ConvertFrom-Json
+    Assert-True ($bucket.version -cmatch '\A(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z') 'Bucket contains a stable published version'
+    Assert-Equal "https://github.com/ZoeyWoohoo/autojump-windows/releases/download/v$($bucket.version)/autojump-windows-$($bucket.version)-windows-x64.zip" $bucket.architecture.'64bit'.url 'Bucket downloads a versioned release ZIP'
+    Assert-True ($bucket.architecture.'64bit'.hash -cmatch '\A[a-f0-9]{64}\z') 'Bucket contains a SHA256 checksum'
+    Assert-Equal 'autojump-windows.exe' $bucket.bin 'Bucket exposes the backend'
+    Assert-Equal '.' $bucket.env_add_path 'Bucket exposes the integration script directory'
+    foreach ($name in @('README.md', 'README.zh-CN.md')) {
+        $documentation = [IO.File]::ReadAllText((Join-Path $root $name))
+        Assert-True ($documentation.Contains('scoop bucket add autojump-windows https://github.com/ZoeyWoohoo/autojump-windows')) "$name adds the project bucket"
+        Assert-True ($documentation.Contains('scoop install autojump-windows/autojump-windows')) "$name installs from the project bucket"
+    }
     foreach ($block in $runBlocks) {
         $tokens = $null
         $errors = $null
@@ -200,6 +233,75 @@ foreach ($file in [IO.Directory]::GetFiles((Join-Path $PSScriptRoot '../fixture-
     Assert-Equal 'GPL-3.0-or-later' $scoop.license 'Scoop has the project license'
     Assert-Equal '.' $scoop.env_add_path 'Scoop exposes the current installation directory for static script loading'
     Assert-Equal 0 @($scoop.PSObject.Properties.Name | Where-Object { $_ -in @('pre_install', 'post_install', 'persist', 'env_set') }).Count 'Scoop has no profile or history mutations'
+    $origin = Join-Path $tempRoot 'bucket-origin.git'
+    $seed = Join-Path $tempRoot 'bucket-seed'
+    $workspace = Join-Path $tempRoot 'workflow-run'
+    $checkout = Join-Path $workspace 'scoop-main'
+    $generatedDirectory = Join-Path $workspace 'dist/release'
+    $updateScript = Join-Path $tempRoot 'update-scoop.ps1'
+    $scoopCode = [regex]::Replace($scoopStep.Groups['body'].Value, '(?m)^          ', '')
+    Write-TestFile $updateScript $scoopCode
+    [void][IO.Directory]::CreateDirectory((Join-Path $seed 'bucket'))
+    [void][IO.Directory]::CreateDirectory($generatedDirectory)
+    Invoke-TestGit -Arguments @('init', '--quiet', '--bare', '--initial-branch=main', $origin) | Out-Null
+    Invoke-TestGit -Arguments @('init', '--quiet', '--initial-branch=main', $seed) | Out-Null
+    $initialManifest = [IO.File]::ReadAllText((Join-Path $release $scoopName)) | ConvertFrom-Json
+    $initialManifest.version = '0.0.0'
+    Write-TestFile (Join-Path $seed 'bucket/autojump-windows.json') ($initialManifest | ConvertTo-Json -Depth 6)
+    Write-TestFile (Join-Path $seed 'unrelated.txt') 'original'
+    Invoke-TestGit -Arguments @('-C', $seed, 'add', '--', 'bucket/autojump-windows.json', 'unrelated.txt') | Out-Null
+    Invoke-TestGit -Arguments @('-C', $seed, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--quiet', '-m', 'Initial fixture') | Out-Null
+    Invoke-TestGit -Arguments @('-C', $seed, 'remote', 'add', 'origin', $origin) | Out-Null
+    Invoke-TestGit -Arguments @('-C', $seed, 'push', '--quiet', 'origin', 'HEAD:refs/heads/main') | Out-Null
+    Invoke-TestGit -Arguments @('clone', '--quiet', '--branch', 'main', $origin, $checkout) | Out-Null
+    $generatedManifest = Join-Path $generatedDirectory $scoopName
+    $committedManifest = Join-Path $checkout 'bucket/autojump-windows.json'
+    [IO.File]::Copy((Join-Path $release $scoopName), $generatedManifest)
+    Write-TestFile (Join-Path $checkout 'unrelated.txt') 'unrelated local change'
+    Invoke-TestGit -Arguments @('-C', $checkout, 'add', '--', 'unrelated.txt') | Out-Null
+    $savedEnvironment = @{}
+    foreach ($name in @('GITHUB_WORKSPACE', 'PACKAGE_VERSION', 'RELEASE_TAG')) { $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
+    try {
+        $env:GITHUB_WORKSPACE = $workspace
+        $env:PACKAGE_VERSION = $version
+        $env:RELEASE_TAG = "v$version"
+        Invoke-TestScoopUpdate $updateScript | Out-Null
+        Assert-Equal (Get-FileHash -LiteralPath $generatedManifest).Hash (Get-FileHash -LiteralPath $committedManifest).Hash 'Scoop update preserves the uploaded manifest exactly'
+        $commit = (Invoke-TestGit -Arguments @('-C', $checkout, 'rev-parse', 'HEAD')) -join ''
+        Assert-Equal $commit ((Invoke-TestGit -Arguments @('--git-dir', $origin, 'rev-parse', 'refs/heads/main')) -join '') 'Scoop commit reaches main in the isolated local remote'
+        Assert-Equal "chore(scoop): update release v$version" ((Invoke-TestGit -Arguments @('-C', $checkout, 'log', '-1', '--format=%s')) -join '') 'Scoop commit names the released tag'
+        Assert-Equal 'github-actions[bot]' ((Invoke-TestGit -Arguments @('-C', $checkout, 'log', '-1', '--format=%an')) -join '') 'Scoop commit uses the Actions bot identity'
+        Assert-Equal 'bucket/autojump-windows.json' ((Invoke-TestGit -Arguments @('-C', $checkout, 'diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD')) -join '') 'Scoop commit excludes unrelated staged changes'
+        Assert-Equal 'unrelated local change' ([IO.File]::ReadAllText((Join-Path $checkout 'unrelated.txt'))) 'Scoop update preserves unrelated working files'
+        $unchangedOutput = @(Invoke-TestScoopUpdate $updateScript)
+        Assert-True (($unchangedOutput -join "`n").Contains('Scoop manifest is unchanged.')) 'An unchanged manifest is reported'
+        Assert-Equal $commit ((Invoke-TestGit -Arguments @('-C', $checkout, 'rev-parse', 'HEAD')) -join '') 'An unchanged manifest creates no empty commit'
+        $env:PACKAGE_VERSION = '0.0.0'
+        $env:RELEASE_TAG = 'v0.0.0'
+        Write-TestFile $generatedManifest ($initialManifest | ConvertTo-Json -Depth 6)
+        $olderOutput = @(Invoke-TestScoopUpdate $updateScript)
+        Assert-True (($olderOutput -join "`n").Contains('Scoop bucket already has a newer version.')) 'An older release is skipped'
+        Assert-Equal $version (([IO.File]::ReadAllText($committedManifest) | ConvertFrom-Json).version) 'An older release cannot downgrade the bucket'
+        Assert-Equal $commit ((Invoke-TestGit -Arguments @('-C', $checkout, 'rev-parse', 'HEAD')) -join '') 'An older release creates no commit'
+        Invoke-TestGit -Arguments @('-C', $seed, 'fetch', '--quiet', 'origin', 'main') | Out-Null
+        Invoke-TestGit -Arguments @('-C', $seed, 'merge', '--quiet', '--ff-only', 'origin/main') | Out-Null
+        Write-TestFile (Join-Path $seed 'unrelated.txt') 'concurrent remote change'
+        Invoke-TestGit -Arguments @('-C', $seed, 'add', '--', 'unrelated.txt') | Out-Null
+        Invoke-TestGit -Arguments @('-C', $seed, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--quiet', '-m', 'Concurrent fixture change') | Out-Null
+        Invoke-TestGit -Arguments @('-C', $seed, 'push', '--quiet', 'origin', 'HEAD:refs/heads/main') | Out-Null
+        $remoteCommit = (Invoke-TestGit -Arguments @('--git-dir', $origin, 'rev-parse', 'refs/heads/main')) -join ''
+        $nextManifest = [IO.File]::ReadAllText((Join-Path $release $scoopName)) | ConvertFrom-Json
+        $releaseVersion = [version]$version
+        $nextManifest.version = "$($releaseVersion.Major).$($releaseVersion.Minor).$($releaseVersion.Build + 1)"
+        Write-TestFile $generatedManifest ($nextManifest | ConvertTo-Json -Depth 6)
+        $env:PACKAGE_VERSION = $nextManifest.version
+        $env:RELEASE_TAG = "v$($nextManifest.version)"
+        $rejectedOutput = @(Invoke-TestScoopUpdate $updateScript -ExpectedExitCode 1)
+        Assert-True (($rejectedOutput -join "`n").Contains('Could not push the Scoop manifest to main.')) 'A rejected push is reported as a failure'
+        Assert-Equal $remoteCommit ((Invoke-TestGit -Arguments @('--git-dir', $origin, 'rev-parse', 'refs/heads/main')) -join '') 'A rejected push cannot overwrite concurrent main changes'
+    } finally {
+        foreach ($name in $savedEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name], 'Process') }
+    }
     [xml]$nuspec = [IO.File]::ReadAllText((Join-Path $manifestRoot 'chocolatey/autojump-windows.nuspec'))
     Assert-Equal 'autojump-windows' $nuspec.package.metadata.id 'Chocolatey package id'
     Assert-Equal $version $nuspec.package.metadata.version 'Chocolatey version matches Cargo'
@@ -282,5 +384,10 @@ foreach ($file in [IO.Directory]::GetFiles((Join-Path $PSScriptRoot '../fixture-
     Assert-Equal 0 @([IO.Directory]::GetDirectories($release, '.autojump-package-*')).Count 'Package staging directories are cleaned'
     "PASS: $script:assertions packaging assertions (offline fixture; no publication)"
 } finally {
-    if ([IO.Directory]::Exists($tempRoot)) { [IO.Directory]::Delete($tempRoot, $true) }
+    if ([IO.Directory]::Exists($tempRoot)) {
+        foreach ($file in [IO.Directory]::EnumerateFiles($tempRoot, '*', [IO.SearchOption]::AllDirectories)) {
+            [IO.File]::SetAttributes($file, [IO.FileAttributes]::Normal)
+        }
+        [IO.Directory]::Delete($tempRoot, $true)
+    }
 }

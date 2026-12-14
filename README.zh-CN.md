@@ -18,7 +18,7 @@
 
 ### 包管理器（推荐）
 
-本项目**尚未上架 WinGet、Chocolatey、Scoop 公共软件源**。以下命令需要已有可用软件包，或配置了包含该软件的 Scoop bucket；否则请使用手动安装。
+WinGet 和 Chocolatey 的收录申请**正在等待审核**，对应安装命令需要已有可用软件包。Scoop 使用本项目自建的 bucket，无需等待官方软件源收录。如果包管理器找不到本工具，请使用手动安装。
 
 将对应加载行添加到 `$PROFILE`，放在提示符或主题初始化**之后**，然后重开 PowerShell。
 
@@ -50,8 +50,11 @@ Profile 加载行：
 
 #### Scoop
 
+首次安装先添加本项目的 bucket，再安装：
+
 ```powershell
-scoop install autojump-windows
+scoop bucket add autojump-windows https://github.com/ZoeyWoohoo/autojump-windows
+scoop install autojump-windows/autojump-windows
 ```
 
 默认 Scoop 安装的 profile 加载行：
@@ -88,9 +91,42 @@ notepad $PROFILE
 
 ### 执行策略
 
-如果 PowerShell 阻止安装或加载下载的脚本，先确认文件来源可信。手动安装时，在 ZIP 文件属性中解除锁定后再解压；对于已安装的集成脚本，使用 `Unblock-File -LiteralPath '<脚本完整路径>'` 仅解除该文件的锁定。
+仅在 PowerShell 提示脚本未签名、阻止安装或加载时，确认下载来源可信后，执行与你的安装方式对应的解锁命令，无需全部执行。
 
-不要仅为安装或加载本工具降低系统执行策略。
+按上方 WinGet 命令安装，或手动安装到默认目录：
+
+```powershell
+Unblock-File -LiteralPath "$env:LOCALAPPDATA\autojump-windows\bin\autojump-windows-init.ps1"
+```
+
+WinGet 未指定 `--location`，使用默认的用户级安装目录：
+
+```powershell
+Unblock-File -LiteralPath "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\ZoeyWoohoo.autojump-windows__DefaultSource\autojump-windows-init.ps1"
+```
+
+Chocolatey：
+
+```powershell
+Unblock-File -LiteralPath "$env:ChocolateyInstall\lib\autojump-windows\tools\autojump-windows-init.ps1"
+```
+
+默认 Scoop 安装：
+
+```powershell
+Unblock-File -LiteralPath "$HOME\scoop\apps\autojump-windows\current\autojump-windows-init.ps1"
+```
+
+自定义安装目录时，使用对应 profile 加载行中的脚本路径。解锁后重新执行加载行，或保存 profile 后重开 PowerShell；不要将解锁命令写入 profile。
+
+手动安装如果在执行 `install.ps1` 时被阻止，可在 ZIP 文件属性中解除锁定后重新解压；如果已经解压，在解压目录执行以下命令后重试安装：
+
+```powershell
+Unblock-File -LiteralPath .\install.ps1
+Unblock-File -LiteralPath .\autojump-windows-init.ps1
+```
+
+这些命令仅解除指定文件的来源锁定。不要仅为安装或加载本工具降低系统执行策略。
 
 ## 使用
 

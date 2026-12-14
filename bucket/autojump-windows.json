@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0",
+  "description": "Low-latency directory jumping for Windows PowerShell 5.1 and PowerShell 7",
+  "homepage": "https://github.com/ZoeyWoohoo/autojump-windows",
+  "license": "GPL-3.0-or-later",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/ZoeyWoohoo/autojump-windows/releases/download/v1.0.0/autojump-windows-1.0.0-windows-x64.zip",
+      "hash": "59028ba09e14fdab8fb088739293b00ae2020952a8db0a4671f9f905faba1c79"
+    }
+  },
+  "bin": "autojump-windows.exe",
+  "env_add_path": "."
+}

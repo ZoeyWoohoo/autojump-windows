@@ -91,3 +91,38 @@ jobs:
           }
           gh release upload $env:RELEASE_TAG @assets --clobber --repo $env:GH_REPO
           if ($LASTEXITCODE -ne 0) { throw 'Release asset upload failed.' }
+      - name: Check out main for Scoop
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: scoop-main
+          sparse-checkout: bucket
+      - name: Update Scoop bucket
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifest = Join-Path $env:GITHUB_WORKSPACE 'dist/release/autojump-windows.json'
+          $checkout = Join-Path $env:GITHUB_WORKSPACE 'scoop-main'
+          $bucket = Join-Path $checkout 'bucket/autojump-windows.json'
+          $current = [IO.File]::ReadAllText($bucket) | ConvertFrom-Json
+          if ([version]$current.version -gt [version]$env:PACKAGE_VERSION) {
+            Write-Output 'Scoop bucket already has a newer version.'
+            exit 0
+          }
+          [IO.File]::Copy($manifest, $bucket, $true)
+          Push-Location -LiteralPath $checkout
+          try {
+            git add -- bucket/autojump-windows.json
+            if ($LASTEXITCODE -ne 0) { throw 'Could not stage the Scoop manifest.' }
+            git diff --cached --quiet -- bucket/autojump-windows.json
+            if ($LASTEXITCODE -eq 0) {
+              Write-Output 'Scoop manifest is unchanged.'
+              exit 0
+            }
+            if ($LASTEXITCODE -ne 1) { throw 'Could not compare the Scoop manifest.' }
+            git -c 'user.name=github-actions[bot]' -c 'user.email=41898282+github-actions[bot]@users.noreply.github.com' commit --only -m "chore(scoop): update release $env:RELEASE_TAG" -- bucket/autojump-windows.json
+            if ($LASTEXITCODE -ne 0) { throw 'Could not commit the Scoop manifest.' }
+            git push origin HEAD:refs/heads/main
+            if ($LASTEXITCODE -ne 0) { throw 'Could not push the Scoop manifest to main.' }
+          } finally {
+            Pop-Location
+          }
