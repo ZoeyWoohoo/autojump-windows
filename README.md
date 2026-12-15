@@ -18,11 +18,11 @@ One static PowerShell script provides `j`, `jc`, `jo`, `jco`, and native Tab com
 
 ### Package managers (recommended)
 
-WinGet and Chocolatey submissions are **awaiting approval**; their installation commands require an available package. Scoop installation uses the project's own bucket and does not require official catalog inclusion. If your package manager cannot find the app, use manual installation.
+WinGet's submission is **awaiting approval**; its installation command requires an available package. If your package manager cannot find the app, use manual installation.
 
 Add the corresponding loading line to `$PROFILE` **after** any prompt/theme initialization, then restart PowerShell.
 
-#### WinGet
+#### WinGet (awaiting approval)
 
 Find the actual package ID with `winget search autojump-windows`; replace `<actual-package-id>` below.
 

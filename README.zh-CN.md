@@ -18,11 +18,11 @@
 
 ### 包管理器（推荐）
 
-WinGet 和 Chocolatey 的收录申请**正在等待审核**，对应安装命令需要已有可用软件包。Scoop 使用本项目自建的 bucket，无需等待官方软件源收录。如果包管理器找不到本工具，请使用手动安装。
+WinGet 的收录申请**正在等待审核**，对应安装命令需要已有可用软件包。如果包管理器找不到本工具，请使用手动安装。
 
 将对应加载行添加到 `$PROFILE`，放在提示符或主题初始化**之后**，然后重开 PowerShell。
 
-#### WinGet
+#### WinGet（等待审核）
 
 通过 `winget search autojump-windows` 查找真实包 ID，并替换下方 `<actual-package-id>`。
 
