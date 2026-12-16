@@ -1,0 +1,46 @@
+---
+import type { TerminalLine } from '../data/landing';
+
+interface Props {
+  title: string;
+  lines: TerminalLine[];
+  decorative?: boolean;
+}
+
+const { title, lines, decorative = false } = Astro.props;
+---
+
+<div class="terminal-wrap" aria-hidden={decorative ? 'true' : undefined}>
+  <div class="terminal-glow"></div>
+  <div class="terminal">
+    <div class="terminal-bar">
+      <span class="dot dot-red"></span>
+      <span class="dot dot-yellow"></span>
+      <span class="dot dot-green"></span>
+      <span class="terminal-title">{title}</span>
+    </div>
+    <div class="terminal-body">
+      {
+        lines.map((line) => {
+          if (line.type === 'output') {
+            return <p class="t-line t-output">{line.text}</p>;
+          }
+          if (line.type === 'cursor') {
+            return (
+              <p class="t-line t-command">
+                <span class="t-prompt">{line.prompt}</span>
+                <span class="t-cursor" />
+              </p>
+            );
+          }
+          return (
+            <p class="t-line t-command">
+              <span class="t-prompt">{line.prompt}</span>
+              <span class="t-command-text">{line.command}</span>
+            </p>
+          );
+        })
+      }
+    </div>
+  </div>
+</div>

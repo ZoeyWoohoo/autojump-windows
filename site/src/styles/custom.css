@@ -1,0 +1,37 @@
+:root {
+  --sl-font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system,
+    BlinkMacSystemFont, sans-serif;
+  --sl-font-mono: 'Monaco', 'Cascadia Code', 'Cascadia Mono', 'JetBrains Mono',
+    Consolas, ui-monospace, monospace;
+  --sl-color-accent-low: #fbe7df;
+  --sl-color-accent: #c9421f;
+  --sl-color-accent-high: #7c2810;
+  --sl-color-text-accent: #b53a16;
+}
+
+html[lang='zh-CN'] {
+  --sl-font: 'Segoe UI Variable Text', 'Segoe UI', 'LXGW WenKai GB',
+    system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --__sl-font: 'Segoe UI Variable Text', 'Segoe UI', 'LXGW WenKai GB',
+    system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+:root[data-theme='dark'] {
+  --sl-color-accent-low: #3b1b11;
+  --sl-color-accent: #ff7847;
+  --sl-color-accent-high: #ffd7c8;
+  --sl-color-text-accent: #ff8f65;
+}
+
+.site-title {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.sl-markdown-content :is(h1, h2, h3) {
+  letter-spacing: -0.02em;
+}
+
+.sl-markdown-content code:not(:where(.not-content *)) {
+  border-radius: 0.3rem;
+}

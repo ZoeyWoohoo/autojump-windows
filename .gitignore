@@ -1,4 +1,7 @@
 /target/
 /dist/
 /powershell/autojump-windows.exe
+/site/node_modules/
+/site/dist/
+/site/.astro/
 *.tmp

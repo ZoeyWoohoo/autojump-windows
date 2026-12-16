@@ -1,0 +1,200 @@
+---
+import { landingContent, type Lang } from '../data/landing';
+import { url } from '../utils/url';
+import Terminal from './Terminal.astro';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = landingContent[lang];
+const docsHref = url(lang === 'zh' ? 'zh-cn/docs/' : 'docs/');
+const installationHref = url(
+  lang === 'zh' ? 'zh-cn/docs/installation/' : 'docs/installation/',
+);
+const githubUrl = 'https://github.com/ZoeyWoohoo/autojump-windows';
+const pad = (index: number) => String(index + 1).padStart(2, '0');
+---
+
+<div class="landing">
+  <section class="hero">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">{t.hero.eyebrow}</p>
+        <h1>
+          <span>{t.hero.titleLead}</span>
+          <span class="accent">{t.hero.titleAccent}</span>
+        </h1>
+        <p class="lead">{t.hero.body}</p>
+        <div class="actions">
+          <a class="btn btn-primary" href={docsHref}>
+            {t.hero.primary}
+            <span aria-hidden="true">→</span>
+          </a>
+          <a
+            class="btn btn-secondary"
+            href={githubUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t.hero.secondary}
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+        <ul class="chips">
+          {t.hero.chips.map((chip) => <li>{chip}</li>)}
+        </ul>
+      </div>
+
+      <Terminal
+        title={t.hero.terminalTitle}
+        lines={t.hero.terminal}
+        decorative
+      />
+    </div>
+  </section>
+
+  <section class="section features">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow">{t.features.eyebrow}</p>
+        <h2>{t.features.title}</h2>
+        <p>{t.features.body}</p>
+      </div>
+      <div class="feature-grid">
+        {
+          t.features.items.map((item, index) => (
+            <article class="feature-card">
+              <span class="feature-number">{pad(index)}</span>
+              <h3>{item.title}</h3>
+              <p>{item.body}</p>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="section showcase">
+    <div class="container showcase-grid">
+      <Terminal title={t.showcase.terminalTitle} lines={t.showcase.terminal} />
+      <div class="showcase-copy">
+        <p class="eyebrow">{t.showcase.eyebrow}</p>
+        <h2>{t.showcase.title}</h2>
+        <p class="section-text">{t.showcase.body}</p>
+        <ul class="command-list">
+          {
+            t.showcase.commands.map((item) => (
+              <li>
+                <code>{item.command}</code>
+                <span>{item.body}</span>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section quickstart">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow">{t.quickstart.eyebrow}</p>
+        <h2>{t.quickstart.title}</h2>
+        <p>{t.quickstart.body}</p>
+      </div>
+      <div class="install-grid">
+        {
+          t.quickstart.cards.map((card) => (
+            <article class="install-card">
+              <div class="install-card-head">
+                <h3>{card.name}</h3>
+              </div>
+              <div class="code-block" data-code-block>
+                <button
+                  class="copy-btn"
+                  type="button"
+                  data-copy
+                  data-label={t.quickstart.copy}
+                  data-copied-label={t.quickstart.copied}
+                >
+                  {t.quickstart.copy}
+                </button>
+                <pre><code>{card.code}</code></pre>
+              </div>
+              <p class="install-note">{card.note}</p>
+            </article>
+          ))
+        }
+      </div>
+      <p class="quickstart-note">
+        {t.quickstart.note}
+        <a href={installationHref}>{t.quickstart.more} →</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="section docs-section">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow">{t.docs.eyebrow}</p>
+        <h2>{t.docs.title}</h2>
+        <p>{t.docs.body}</p>
+      </div>
+      <div class="docs-grid">
+        {
+          t.docs.cards.map((card) => (
+            <a class="doc-card" href={url(card.href)}>
+              <h3>{card.title}</h3>
+              <p>{card.body}</p>
+              <span class="doc-arrow" aria-hidden="true">
+                →
+              </span>
+            </a>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+</div>
+
+<script is:inline>
+  (() => {
+    async function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return;
+        } catch {}
+      }
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+
+    document.querySelectorAll('[data-copy]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const block = button.closest('[data-code-block]');
+        const code = block ? block.querySelector('code') : null;
+        if (!code) return;
+        try {
+          await copyText(code.textContent || '');
+          const label = button.dataset.label || button.textContent;
+          const copied = button.dataset.copiedLabel || label;
+          button.textContent = copied;
+          button.classList.add('is-copied');
+          window.setTimeout(() => {
+            button.textContent = label;
+            button.classList.remove('is-copied');
+          }, 1600);
+        } catch {}
+      });
+    });
+  })();
+</script>
