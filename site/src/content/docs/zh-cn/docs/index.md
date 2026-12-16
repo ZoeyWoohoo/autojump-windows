@@ -3,7 +3,7 @@ title: 概览
 description: 了解 autojump-windows 的功能与文档结构。
 ---
 
-**autojump-windows** 是用 Rust 编写、面向 Windows 和 PowerShell 的 [autojump](https://github.com/wting/autojump) 替代工具。它会学习你访问过的目录，让你用少量关键词跳转回去。
+**autojump-windows** 是用 Rust 编写、面向 Windows PowerShell 5.1 和 PowerShell 7 的 [autojump](https://github.com/wting/autojump) 替代工具。它会学习你访问过的目录，让你用少量关键词跳转回去。
 
 一个静态 PowerShell 脚本提供 `j`、`jc`、`jo`、`jco` 和原生 Tab 补全。初始化不会启动后端，也不会读取历史；每次提示符都会记录当前目录，同时保留你已有的提示符和 `$LASTEXITCODE`。原生可执行文件无需额外运行时，也没有后台常驻进程。
 
